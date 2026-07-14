@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>拼豆图纸生成器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: #1a1a2e;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+        .header {
+            background: linear-gradient(135deg, #16213e, #0f3460);
+            padding: 20px 30px;
+            text-align: center;
+            border-bottom: 2px solid #e94560;
+        }
+        .header h1 {
+            font-size: 28px;
+            background: linear-gradient(90deg, #e94560, #f5a623, #e94560);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 5px;
+        }
+        .header p { color: #8892b0; font-size: 14px; }
+
+        .controls {
+            background: #16213e;
+            padding: 20px 30px;
+            border-bottom: 1px solid #233554;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            align-items: flex-start;
+        }
+        .control-group {
+            flex: 1;
+            min-width: 200px;
+        }
+        .control-group label {
+            display: block;
+            font-size: 13px;
+            color: #8892b0;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+        .control-group .value {
+            color: #e94560;
+            font-weight: bold;
+        }
+        input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 6px;
+            border-radius: 3px;
+            background: #233554;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #e94560;
+            cursor: pointer;
+            border: 2px solid #fff;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #e94560, #c81d4e);
+            color: white;
+        }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(233,69,96,0.4); }
+        .btn-secondary {
+            background: #233554;
+            color: #e0e0e0;
+            border: 1px solid #3a4f7a;
+        }
+        .btn-secondary:hover { background: #2d4a6f; }
+        .btn-success {
+            background: linear-gradient(135deg, #00b894, #00a381);
+            color: white;
+        }
+        .btn-success:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(0,184,148,0.4); }
+
+        .upload-area {
+            border: 2px dashed #3a4f7a;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: rgba(233,69,96,0.05);
+            margin: 20px 30px;
+        }
+        .upload-area:hover { border-color: #e94560; background: rgba(233,69,96,0.1); }
+        .upload-area.dragover { border-color: #e94560; background: rgba(233,69,96,0.15); }
+        .upload-icon { font-size: 48px; margin-bottom: 10px; }
+        .upload-text { color: #8892b0; font-size: 16px; }
+        .upload-hint { color: #5a6a8a; font-size: 12px; margin-top: 5px; }
+
+        .main-content {
+            display: flex;
+            gap: 20px;
+            padding: 20px 30px;
+            min-height: 400px;
+        }
+        .canvas-container {
+            flex: 1;
+            background: #0f0f23;
+            border-radius: 10px;
+            overflow: auto;
+            position: relative;
+            border: 1px solid #233554;
+            min-height: 500px;
+        }
+        #mainCanvas {
+            display: block;
+            cursor: crosshair;
+        }
+        .canvas-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            min-height: 500px;
+            color: #3a4f7a;
+            font-size: 18px;
+        }
+
+        .sidebar {
+            width: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .panel {
+            background: #16213e;
+            border-radius: 10px;
+            border: 1px solid #233554;
+            overflow: hidden;
+        }
+        .panel-header {
+            background: #233554;
+            padding: 12px 16px;
+            font-weight: 600;
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .panel-body {
+            padding: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .panel-body::-webkit-scrollbar { width: 6px; }
+        .panel-body::-webkit-scrollbar-track { background: #16213e; }
+        .panel-body::-webkit-scrollbar-thumb { background: #3a4f7a; border-radius: 3px; }
+
+        .bead-stat {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            margin-bottom: 4px;
+            transition: background 0.2s;
+            font-size: 13px;
+        }
+        .bead-stat:hover { background: rgba(255,255,255,0.05); }
+        .bead-color-box {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.2);
+            flex-shrink: 0;
+        }
+        .bead-name { flex: 1; color: #b0b8c8; }
+        .bead-count { color: #e94560; font-weight: bold; min-width: 40px; text-align: right; }
+        .bead-code { color: #5a6a8a; font-size: 11px; min-width: 35px; }
+
+        .color-picker-popup {
+            display: none;
+            position: fixed;
+            background: #16213e;
+            border: 2px solid #3a4f7a;
+            border-radius: 10px;
+            padding: 12px;
+            z-index: 1000;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            max-height: 400px;
+            overflow-y: auto;
+            width: 280px;
+        }
+        .color-picker-popup.show { display: block; }
+        .color-picker-popup .picker-title {
+            font-size: 12px;
+            color: #8892b0;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        .color-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 3px;
+        }
+        .color-option {
+            width: 28px;
+            height: 28px;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+            position: relative;
+        }
+        .color-option:hover {
+            transform: scale(1.2);
+            border-color: #fff;
+            z-index: 1;
+        }
+        .color-option.selected { border-color: #e94560; }
+        .color-option[data-tooltip]:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #0f0f23;
+            color: #e0e0e0;
+            padding: 3px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            white-space: nowrap;
+            z-index: 10;
+        }
+
+        .preview-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .preview-box {
+            flex: 1;
+            background: #0f0f23;
+            border-radius: 6px;
+            padding: 8px;
+            text-align: center;
+        }
+        .preview-box img {
+            max-width: 100%;
+            max-height: 120px;
+            border-radius: 4px;
+        }
+        .preview-label {
+            font-size: 11px;
+            color: #5a6a8a;
+            margin-top: 4px;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 8px;
+            padding: 10px 16px;
+            border-bottom: 1px solid #233554;
+            flex-wrap: wrap;
+        }
+        .tool-btn {
+            padding: 6px 12px;
+            border: 1px solid #3a4f7a;
+            background: #233554;
+            color: #b0b8c8;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+        .tool-btn:hover { background: #2d4a6f; color: #fff; }
+        .tool-btn.active { background: #e94560; color: #fff; border-color: #e94560; }
+
+        .stats-summary {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            padding: 12px;
+        }
+        .stat-item {
+            background: #0f0f23;
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+        }
+        .stat-value { font-size: 20px; font-weight: bold; color: #e94560; }
+        .stat-label { font-size: 11px; color: #5a6a8a; margin-top: 2px; }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #16213e;
+            border-radius: 12px;
+            border: 1px solid #3a4f7a;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+        }
+        .modal h3 { margin-bottom: 15px; color: #e94560; }
+        .modal p { color: #8892b0; margin-bottom: 20px; font-size: 14px; }
+        .modal .btn-group { display: flex; gap: 10px; justify-content: center; }
+
+        .zoom-controls {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            display: flex;
+            gap: 5px;
+            z-index: 10;
+        }
+        .zoom-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            border: 1px solid #3a4f7a;
+            background: #16213e;
+            color: #e0e0e0;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .zoom-btn:hover { background: #233554; }
+        .zoom-info {
+            background: #16213e;
+            border: 1px solid #3a4f7a;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 12px;
+            color: #8892b0;
+            display: flex;
+            align-items: center;
+        }
+
+        /* ========== 移动端适配 ========== */
+        @media (max-width: 900px) {
+            .header { padding: 14px 16px; }
+            .header h1 { font-size: 20px; }
+            .header p { font-size: 12px; }
+
+            .controls {
+                padding: 12px 16px;
+                gap: 12px;
+            }
+            .control-group { min-width: 0; flex: 1 1 100%; }
+            .control-group label { font-size: 12px; }
+            .control-group:last-child {
+                flex: 1 1 100%;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .control-group:last-child .btn {
+                flex: 1 1 auto;
+                min-width: 0;
+                padding: 10px 12px;
+                font-size: 13px;
+            }
+
+            .upload-area {
+                margin: 12px 16px;
+                padding: 30px 16px;
+            }
+            .upload-icon { font-size: 36px; }
+            .upload-text { font-size: 14px; }
+
+            .main-content {
+                flex-direction: column;
+                padding: 12px 16px;
+                gap: 12px;
+                min-height: auto;
+            }
+            .canvas-container {
+                min-height: 300px;
+                max-height: 60vh;
+            }
+            .sidebar { width: 100%; }
+
+            .toolbar {
+                gap: 4px;
+                padding: 8px 10px;
+                overflow-x: auto;
+                flex-wrap: nowrap;
+                -webkit-overflow-scrolling: touch;
+            }
+            .tool-btn {
+                padding: 8px 10px;
+                font-size: 12px;
+                white-space: nowrap;
+                min-height: 36px;
+                flex-shrink: 0;
+            }
+
+            .zoom-controls { bottom: 10px; right: 10px; }
+            .zoom-btn { width: 36px; height: 36px; font-size: 18px; }
+            .zoom-info { padding: 4px 8px; font-size: 11px; }
+
+            .stats-summary { grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; }
+            .stat-item { padding: 8px 4px; }
+            .stat-value { font-size: 16px; }
+
+            .bead-stat { padding: 8px 6px; font-size: 12px; }
+            .bead-color-box { width: 28px; height: 28px; }
+
+            .color-picker-popup {
+                width: calc(100vw - 32px);
+                max-width: 320px;
+                max-height: 50vh;
+            }
+            .color-grid { grid-template-columns: repeat(8, 1fr); gap: 4px; }
+            .color-option { width: 100%; aspect-ratio: 1; min-width: 28px; min-height: 28px; }
+
+            .modal { padding: 20px; width: 95%; }
+            .modal .btn-group { flex-direction: column; }
+            .modal .btn-group .btn { width: 100%; }
+        }
+
+        @media (max-width: 480px) {
+            .header h1 { font-size: 18px; }
+            .controls { padding: 10px 12px; gap: 10px; }
+            .main-content { padding: 8px 10px; }
+            .toolbar { gap: 3px; padding: 6px 8px; }
+            .tool-btn { padding: 7px 8px; font-size: 11px; }
+        }
+
+        /* 消除移动端点击高亮 */
+        * { -webkit-tap-highlight-color: transparent; }
+        /* 禁止双击缩放 */
+        html { touch-action: manipulation; }
+        /* 画布允许手势缩放 */
+        .canvas-container { touch-action: pan-x pan-y; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>🧩 拼豆图纸生成器</h1>
+    <p>上传图片 → 自动生成拼豆图纸 → 标注珠子色号 → 免费下载</p>
+</div>
+
+<div class="controls" id="controlsPanel" style="display:none;">
+    <div class="control-group">
+        <label>网格大小 (珠子数量): <span class="value" id="gridSizeVal">50</span></label>
+        <input type="range" id="gridSize" min="10" max="200" value="50">
+    </div>
+    <div class="control-group">
+        <label>颜色合并值: <span class="value" id="colorMergeVal">20</span></label>
+        <input type="range" id="colorMerge" min="1" max="100" value="20">
+    </div>
+    <div class="control-group">
+        <label>色板体系</label>
+        <select id="paletteSelect" style="width:100%;padding:8px;border-radius:6px;background:#233554;color:#e0e0e0;border:1px solid #3a4f7a;">
+            <option value="artkal_s">Artkal S系列 (2.6mm)</option>
+            <option value="artkal_r">Artkal R系列 (5mm)</option>
+            <option value="perler">Perler Beads</option>
+            <option value="all">全部颜色</option>
+        </select>
+    </div>
+    <div class="control-group" style="display:flex;gap:10px;align-items:flex-end;">
+        <button class="btn btn-primary" onclick="generatePattern()">🎨 生成图纸</button>
+        <button class="btn btn-success" onclick="downloadPattern()">📥 下载图纸</button>
+        <button class="btn btn-secondary" onclick="downloadBeadList()">📋 下载色号清单</button>
+    </div>
+</div>
+
+<div class="upload-area" id="uploadArea">
+    <div class="upload-icon">📁</div>
+    <div class="upload-text">点击或拖拽图片到此处上传</div>
+    <div class="upload-hint">支持 JPG、PNG、GIF、WebP 格式</div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none;">
+</div>
+
+<div class="main-content" id="mainContent" style="display:none;">
+    <div class="canvas-container" id="canvasContainer">
+        <div class="toolbar">
+            <button class="tool-btn active" id="toolPaint" onclick="setTool('paint')">🖌️ 上色</button>
+            <button class="tool-btn" id="toolEyedrop" onclick="setTool('eyedrop')">💧 吸色</button>
+            <button class="tool-btn" id="toolFill" onclick="setTool('fill')">🪣 填充</button>
+            <button class="tool-btn" onclick="undoAction()">↩️ 撤销</button>
+            <button class="tool-btn" onclick="redoAction()">↪️ 重做</button>
+            <button class="tool-btn" onclick="clearCustomColors()">🗑️ 清除自定义</button>
+            <button class="tool-btn" id="toolCompare" onclick="toggleCompare()">🔍 色彩对比</button>
+        </div>
+        <canvas id="mainCanvas"></canvas>
+        <div class="zoom-controls">
+            <button class="zoom-btn" onclick="zoomIn()">+</button>
+            <div class="zoom-info" id="zoomInfo">100%</div>
+            <button class="zoom-btn" onclick="zoomOut()">−</button>
+            <button class="zoom-btn" onclick="zoomFit()">⊡</button>
+        </div>
+    </div>
+    <div class="sidebar">
+        <div class="panel">
+            <div class="panel-header">
+                📊 统计信息
+            </div>
+            <div class="stats-summary" id="statsSummary">
+                <div class="stat-item"><div class="stat-value" id="statWidth">-</div><div class="stat-label">宽度 (珠)</div></div>
+                <div class="stat-item"><div class="stat-value" id="statHeight">-</div><div class="stat-label">高度 (珠)</div></div>
+                <div class="stat-item"><div class="stat-value" id="statTotal">-</div><div class="stat-label">总珠数</div></div>
+                <div class="stat-item"><div class="stat-value" id="statColors">-</div><div class="stat-label">颜色数</div></div>
+            </div>
+            <div class="preview-row" style="padding: 0 12px 12px;">
+                <div class="preview-box">
+                    <img id="previewOriginal" src="" alt="原图">
+                    <div class="preview-label">原图</div>
+                </div>
+                <div class="preview-box">
+                    <img id="previewProcessed" src="" alt="效果图">
+                    <div class="preview-label">效果图</div>
+                </div>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-header">
+                🎨 色号清单
+                <span style="font-size:12px;color:#5a6a8a;" id="beadCountLabel">共 0 色</span>
+            </div>
+            <div class="panel-body" id="beadList"></div>
+        </div>
+    </div>
+</div>
+
+<div class="color-picker-popup" id="colorPicker">
+    <div class="picker-title">选择珠子颜色</div>
+    <div class="color-grid" id="colorPickerGrid"></div>
+</div>
+
+<div class="modal-overlay" id="downloadModal">
+    <div class="modal">
+        <h3>📥 下载图纸</h3>
+        <p>选择下载格式：</p>
+        <div class="btn-group">
+            <button class="btn btn-primary" onclick="downloadAsImage()">📄 PNG图片 (带色号)</button>
+            <button class="btn btn-success" onclick="downloadAsClean()">🖼️ PNG图片 (纯净版)</button>
+        </div>
+        <br>
+        <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+    </div>
+</div>
+
+<script>
+// ============================================================
+// Artkal S系列 珠子色板 (2.6mm迷你豆)
+// ============================================================
+const BEAD_PALETTES = {
+    artkal_s: [
+        {code:'S01',name:'大红',r:215,g:0,b:25},
+        {code:'S02',name:'酒红',r:150,g:0,b:35},
+        {code:'S03',name:'深红',r:120,g:20,b:30},
+        {code:'S04',name:'粉红',r:240,g:150,b:170},
+        {code:'S05',name:'浅粉',r:255,g:200,b:210},
+        {code:'S06',name:'桃红',r:240,g:100,b:120},
+        {code:'S07',name:'玫红',r:200,g:50,b:100},
+        {code:'S08',name:'橙红',r:230,g:70,b:40},
+        {code:'S09',name:'橙色',r:245,g:140,b:30},
+        {code:'S10',name:'金橙',r:245,g:180,b:50},
+        {code:'S11',name:'黄色',r:255,g:220,b:0},
+        {code:'S12',name:'柠檬黄',r:255,g:245,b:80},
+        {code:'S13',name:'草绿',r:75,g:175,b:50},
+        {code:'S14',name:'绿色',r:0,g:155,b:60},
+        {code:'S15',name:'深绿',r:0,g:110,b:55},
+        {code:'S16',name:'墨绿',r:0,g:80,b:50},
+        {code:'S17',name:'薄荷绿',r:100,g:210,b:170},
+        {code:'S18',name:'浅绿',r:150,g:220,b:150},
+        {code:'S19',name:'天蓝',r:50,g:160,b:220},
+        {code:'S20',name:'蓝色',r:0,g:100,b:200},
+        {code:'S21',name:'深蓝',r:0,g:60,b:140},
+        {code:'S22',name:'藏青',r:20,g:40,b:90},
+        {code:'S23',name:'浅蓝',r:140,g:200,b:240},
+        {code:'S24',name:'冰蓝',r:180,g:225,b:250},
+        {code:'S25',name:'紫色',r:120,g:50,b:180},
+        {code:'S26',name:'深紫',r:80,g:20,b:130},
+        {code:'S27',name:'浅紫',r:180,g:140,b:220},
+        {code:'S28',name:'薰衣草',r:200,g:175,b:240},
+        {code:'S29',name:'棕色',r:130,g:70,b:30},
+        {code:'S30',name:'咖啡',r:90,g:50,b:20},
+        {code:'S31',name:'卡其',r:180,g:145,b:90},
+        {code:'S32',name:'肤色',r:255,g:210,b:175},
+        {code:'S33',name:'白色',r:255,g:255,b:255},
+        {code:'S34',name:'米白',r:250,g:245,b:230},
+        {code:'S35',name:'浅灰',r:200,g:200,b:200},
+        {code:'S36',name:'灰色',r:150,g:150,b:150},
+        {code:'S37',name:'深灰',r:90,g:90,b:90},
+        {code:'S38',name:'黑色',r:20,g:20,b:20},
+        {code:'S39',name:'珊瑚',r:255,g:120,b:100},
+        {code:'S40',name:'西瓜红',r:230,g:50,b:70},
+        {code:'S41',name:'杏色',r:250,g:190,b:150},
+        {code:'S42',name:'鹅黄',r:255,g:240,b:130},
+        {code:'S43',name:'翠绿',r:30,g:180,b:80},
+        {code:'S44',name:'橄榄绿',r:100,g:130,b:50},
+        {code:'S45',name:'湖蓝',r:30,g:140,b:190},
+        {code:'S46',name:'宝蓝',r:20,g:80,b:180},
+        {code:'S47',name:'紫罗兰',r:150,g:60,b:200},
+        {code:'S48',name:'品红',r:220,g:40,b:160},
+        {code:'S49',name:'土黄',r:200,g:160,b:70},
+        {code:'S50',name:'栗色',r:110,g:40,b:40},
+        {code:'S51',name:'肉粉',r:255,g:195,b:180},
+        {code:'S52',name:'烟灰',r:120,g:125,b:130},
+        {code:'S53',name:'杏仁',r:235,g:210,b:180},
+        {code:'S54',name:'豆沙',r:180,g:110,b:110},
+        {code:'S55',name:'雾蓝',r:120,g:155,b:180},
+        {code:'S56',name:'松石绿',r:60,g:185,b:170},
+        {code:'S57',name:'荧光黄',r:230,g:255,b:50},
+        {code:'S58',name:'荧光绿',r:100,g:255,b:100},
+        {code:'S59',name:'荧光粉',r:255,g:100,b:200},
+        {code:'S60',name:'荧光橙',r:255,g:170,b:50},
+    ],
+    artkal_r: [
+        {code:'R01',name:'大红',r:210,g:0,b:20},
+        {code:'R02',name:'酒红',r:145,g:0,b:30},
+        {code:'R03',name:'深粉',r:220,g:60,b:90},
+        {code:'R04',name:'粉色',r:245,g:150,b:170},
+        {code:'R05',name:'浅粉',r:255,g:200,b:215},
+        {code:'R06',name:'橙色',r:245,g:140,b:30},
+        {code:'R07',name:'金橙',r:245,g:185,b:60},
+        {code:'R08',name:'黄色',r:255,g:220,b:0},
+        {code:'R09',name:'浅黄',r:255,g:240,b:90},
+        {code:'R10',name:'草绿',r:70,g:170,b:45},
+        {code:'R11',name:'绿色',r:0,g:150,b:55},
+        {code:'R12',name:'深绿',r:0,g:105,b:50},
+        {code:'R13',name:'薄荷',r:95,g:205,b:165},
+        {code:'R14',name:'天蓝',r:45,g:155,b:215},
+        {code:'R15',name:'蓝色',r:0,g:95,b:195},
+        {code:'R16',name:'深蓝',r:0,g:55,b:135},
+        {code:'R17',name:'浅蓝',r:135,g:195,b:235},
+        {code:'R18',name:'紫色',r:115,g:45,b:175},
+        {code:'R19',name:'浅紫',r:175,g:135,b:215},
+        {code:'R20',name:'棕色',r:125,g:65,b:25},
+        {code:'R21',name:'咖啡',r:85,g:45,b:15},
+        {code:'R22',name:'肤色',r:255,g:205,b:170},
+        {code:'R23',name:'白色',r:255,g:255,b:255},
+        {code:'R24',name:'浅灰',r:195,g:195,b:195},
+        {code:'R25',name:'灰色',r:145,g:145,b:145},
+        {code:'R26',name:'深灰',r:85,g:85,b:85},
+        {code:'R27',name:'黑色',r:15,g:15,b:15},
+        {code:'R28',name:'珊瑚',r:255,g:115,b:95},
+        {code:'R29',name:'玫红',r:200,g:45,b:95},
+        {code:'R30',name:'卡其',r:175,g:140,b:85},
+        {code:'R31',name:'墨绿',r:0,g:75,b:45},
+        {code:'R32',name:'藏青',r:15,g:35,b:85},
+        {code:'R33',name:'橄榄',r:95,g:125,b:45},
+        {code:'R34',name:'紫罗兰',r:145,g:55,b:195},
+        {code:'R35',name:'品红',r:215,g:35,b:155},
+        {code:'R36',name:'湖蓝',r:25,g:135,b:185},
+        {code:'R37',name:'土黄',r:195,g:155,b:65},
+        {code:'R38',name:'栗色',r:105,g:35,b:35},
+        {code:'R39',name:'西瓜',r:225,g:45,b:65},
+        {code:'R40',name:'杏色',r:250,g:185,b:145},
+    ],
+    perler: [
+        {code:'P01',name:'Red',r:222,g:0,b:26},
+        {code:'P02',name:'Rust',r:155,g:59,b:38},
+        {code:'P03',name:'Bubblegum',r:239,g:124,b:160},
+        {code:'P04',name:'Pink',r:255,g:166,b:201},
+        {code:'P05',name:'Hot Coral',r:243,g:71,b:89},
+        {code:'P06',name:'Magenta',r:199,g:44,b:120},
+        {code:'P07',name:'Plum',r:114,g:51,b:161},
+        {code:'P08',name:'Purple',r:96,g:54,b:165},
+        {code:'P09',name:'Dark Blue',r:0,g:66,b:151},
+        {code:'P10',name:'Blue',r:0,g:104,b:201},
+        {code:'P11',name:'Light Blue',r:98,g:172,b:228},
+        {code:'P12',name:'Pastel Blue',r:144,g:195,b:237},
+        {code:'P13',name:'Dark Green',r:0,g:120,b:59},
+        {code:'P14',name:'Green',r:38,g:170,b:87},
+        {code:'P15',name:'Pastel Green',r:120,g:211,b:151},
+        {code:'P16',name:'Kiwi',r:146,g:177,b:61},
+        {code:'P17',name:'Yellow',r:255,g:217,b:0},
+        {code:'P18',name:'Gold',r:255,g:180,b:0},
+        {code:'P19',name:'Orange',r:255,g:145,b:0},
+        {code:'P20',name:'Light Orange',r:255,g:172,b:98},
+        {code:'P21',name:'Brown',r:127,g:68,b:35},
+        {code:'P22',name:'Tan',r:193,g:154,b:107},
+        {code:'P23',name:'Peach',r:254,g:215,b:180},
+        {code:'P24',name:'White',r:255,g:255,b:255},
+        {code:'P25',name:'Cream',r:249,g:241,b:218},
+        {code:'P26',name:'Light Grey',r:198,g:198,b:198},
+        {code:'P27',name:'Grey',r:148,g:148,b:148},
+        {code:'P28',name:'Dark Grey',r:91,g:91,b:91},
+        {code:'P29',name:'Black',r:25,g:25,b:25},
+        {code:'P30',name:'Sand',r:224,g:198,b:143},
+        {code:'P31',name:'Robin Egg',r:112,g:198,b:203},
+        {code:'P32',name:'Jade',r:36,g:149,b:122},
+        {code:'P33',name:'Toothpaste',r:153,g:223,b:207},
+        {code:'P34',name:'Cheddar',r:255,g:163,b:0},
+        {code:'P35',name:'Flamingo',r:255,g:151,b:151},
+        {code:'P36',name:'Blush',r:250,g:182,b:171},
+        {code:'P37',name:'Cherry',r:185,g:22,b:51},
+        {code:'P38',name:'Cranapple',r:150,g:42,b:110},
+        {code:'P39',name:'Cobalt',r:0,g:64,b:146},
+        {code:'P40',name:'Denim',r:65,g:102,b:154},
+    ],
+};
+
+// 合并所有颜色
+BEAD_PALETTES.all = [...BEAD_PALETTES.artkal_s, ...BEAD_PALETTES.artkal_r, ...BEAD_PALETTES.perler];
+// 去重(按code)
+const seen = new Set();
+BEAD_PALETTES.all = BEAD_PALETTES.all.filter(b => {
+    if (seen.has(b.code)) return false;
+    seen.add(b.code);
+    return true;
+});
+
+// ============================================================
+// 全局变量
+// ============================================================
+let originalImage = null;
+let beadGrid = [];       // 2D array of bead indices
+let customGrid = [];     // 2D array of custom overrides (null or bead index)
+let originalPixels = []; // 2D array of [r,g,b] 原图像素色
+let undoStack = [];
+let redoStack = [];
+let currentTool = 'paint';
+let currentBeadColor = 0;
+let zoomLevel = 1;
+let isDragging = false;
+let lastCell = null;
+let compareMode = false; // 色彩对比模式
+const CELL_SIZE = 20;
+
+// ============================================================
+// 文件上传
+// ============================================================
+const uploadArea = document.getElementById('uploadArea');
+const fileInput = document.getElementById('fileInput');
+
+uploadArea.addEventListener('click', () => fileInput.click());
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+uploadArea.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadArea.classList.remove('dragover');
+    if (e.dataTransfer.files.length) loadImage(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => {
+    if (e.target.files.length) loadImage(e.target.files[0]);
+});
+
+function loadImage(file) {
+    if (!file.type.startsWith('image/')) return alert('请上传图片文件');
+    const reader = new FileReader();
+    reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+            originalImage = img;
+            document.getElementById('controlsPanel').style.display = 'flex';
+            document.getElementById('mainContent').style.display = 'flex';
+            uploadArea.style.display = 'none';
+            document.getElementById('previewOriginal').src = e.target.result;
+            generatePattern();
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+// ============================================================
+// 滑动条事件 — 拖动时实时重新生成图纸
+// ============================================================
+let _sliderTimer = null;
+function scheduleRegenerate() {
+    clearTimeout(_sliderTimer);
+    _sliderTimer = setTimeout(() => {
+        if (originalImage) generatePattern();
+    }, 80);
+}
+document.getElementById('gridSize').addEventListener('input', e => {
+    document.getElementById('gridSizeVal').textContent = e.target.value;
+    scheduleRegenerate();
+});
+document.getElementById('colorMerge').addEventListener('input', e => {
+    document.getElementById('colorMergeVal').textContent = e.target.value;
+    scheduleRegenerate();
+});
+
+// ============================================================
+// sRGB → Linear RGB → CIELAB 颜色空间转换
+// ============================================================
+function srgbToLinear(c) {
+    c /= 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+
+function rgbToXyz(r, g, b) {
+    const lr = srgbToLinear(r);
+    const lg = srgbToLinear(g);
+    const lb = srgbToLinear(b);
+    return [
+        0.4124564 * lr + 0.3575761 * lg + 0.1804375 * lb,
+        0.2126729 * lr + 0.7151522 * lg + 0.0721750 * lb,
+        0.0193339 * lr + 0.1191920 * lg + 0.9503041 * lb
+    ];
+}
+
+const D65 = [0.95047, 1.0, 1.08883];
+
+function xyzToLab(x, y, z) {
+    function f(t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16/116; }
+    const fx = f(x / D65[0]);
+    const fy = f(y / D65[1]);
+    const fz = f(z / D65[2]);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+
+function rgbToLab(r, g, b) {
+    const [x, y, z] = rgbToXyz(r, g, b);
+    return xyzToLab(x, y, z);
+}
+
+// ============================================================
+// CIEDE2000 完整版颜色距离（国际照明委员会标准）
+// ============================================================
+function deltaE2000(lab1, lab2) {
+    const RAD = Math.PI / 180;
+    let [L1, a1, b1] = lab1;
+    let [L2, a2, b2] = lab2;
+
+    // Step 1: a' 补正（蓝色区域校正）
+    const C1 = Math.sqrt(a1 * a1 + b1 * b1);
+    const C2 = Math.sqrt(a2 * a2 + b2 * b2);
+    const Cab = (C1 + C2) / 2;
+    const Cab7 = Math.pow(Cab, 7);
+    const G = 0.5 * (1 - Math.sqrt(Cab7 / (Cab7 + Math.pow(25, 7))));
+
+    const a1p = a1 * (1 + G);
+    const a2p = a2 * (1 + G);
+    const C1p = Math.sqrt(a1p * a1p + b1 * b1);
+    const C2p = Math.sqrt(a2p * a2p + b2 * b2);
+
+    // h' 色相角
+    let h1p = Math.atan2(b1, a1p) / RAD;
+    let h2p = Math.atan2(b2, a2p) / RAD;
+    if (h1p < 0) h1p += 360;
+    if (h2p < 0) h2p += 360;
+
+    // Step 2: ΔL', ΔC', ΔH'
+    const dLp = L2 - L1;
+    const dCp = C2p - C1p;
+
+    let dhp;
+    if (C1p * C2p === 0) {
+        dhp = 0;
+    } else if (Math.abs(h2p - h1p) <= 180) {
+        dhp = h2p - h1p;
+    } else if (h2p - h1p > 180) {
+        dhp = h2p - h1p - 360;
+    } else {
+        dhp = h2p - h1p + 360;
+    }
+
+    const dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin(dhp * RAD / 2);
+
+    // Step 3: SL, SC, SH 权重函数
+    const Lp = (L1 + L2) / 2;
+    const Cp = (C1p + C2p) / 2;
+
+    let Hp;
+    if (C1p * C2p === 0) {
+        Hp = h1p + h2p;
+    } else if (Math.abs(h1p - h2p) <= 180) {
+        Hp = (h1p + h2p) / 2;
+    } else if (h1p + h2p < 360) {
+        Hp = (h1p + h2p + 360) / 2;
+    } else {
+        Hp = (h1p + h2p - 360) / 2;
+    }
+
+    const T = 1 - 0.17 * Math.cos((Hp - 30) * RAD) + 0.24 * Math.cos(2 * Hp * RAD)
+              + 0.32 * Math.cos((3 * Hp + 6) * RAD) - 0.20 * Math.cos((4 * Hp - 63) * RAD);
+
+    const Lp50sq = (Lp - 50) * (Lp - 50);
+    const SL = 1 + 0.015 * Lp50sq / Math.sqrt(20 + Lp50sq);
+    const SC = 1 + 0.045 * Cp;
+    const SH = 1 + 0.015 * Cp;
+
+    // Step 4: 旋转项 RT
+    const Cp7 = Math.pow(Cp, 7);
+    const RT = -Math.sin(2 * Math.PI / 3 * Math.exp(-Math.pow((Hp - 275) / 25, 2)))
+               * Math.sqrt(Cp7 / (Cp7 + Math.pow(25, 7)));
+
+    return Math.sqrt(
+        (dLp / SL) * (dLp / SL) +
+        (dCp / SC) * (dCp / SC) +
+        (dHp / SH) * (dHp / SH) +
+        RT * (dCp / SC) * (dHp / SH)
+    );
+}
+
+// ============================================================
+// 预计算珠子色板的 Lab 值
+// ============================================================
+function buildPaletteLab(palette) {
+    return palette.map(b => rgbToLab(b.r, b.g, b.b));
+}
+
+// ============================================================
+// 找最近的珠子颜色（CIEDE2000）
+// ============================================================
+function findClosestBeadLab(r, g, b, paletteLab) {
+    const pixelLab = rgbToLab(r, g, b);
+    let best = 0, bestDist = Infinity;
+    for (let i = 0; i < paletteLab.length; i++) {
+        const dist = deltaE2000(pixelLab, paletteLab[i]);
+        if (dist < bestDist) {
+            bestDist = dist;
+            best = i;
+        }
+    }
+    return best;
+}
+
+// ============================================================
+// 合并相近珠子颜色（颜色合并值控制）
+// ============================================================
+function mergeBeadColorsByLab(grid, palette, paletteLab, threshold) {
+    if (threshold <= 1) return;
+    const rows = grid.length, cols = grid[0].length;
+
+    const usedSet = new Set();
+    for (let y = 0; y < rows; y++)
+        for (let x = 0; x < cols; x++)
+            usedSet.add(grid[y][x]);
+
+    // 用 CIEDE2000 判断珠子色之间距离，合并相近的
+    const mergeMap = new Map();
+    const usedList = [...usedSet].sort((a, b) => a - b);
+
+    for (let i = 0; i < usedList.length; i++) {
+        if (mergeMap.has(usedList[i])) continue;
+        for (let j = i + 1; j < usedList.length; j++) {
+            if (mergeMap.has(usedList[j])) continue;
+            const dist = deltaE2000(paletteLab[usedList[i]], paletteLab[usedList[j]]);
+            if (dist < threshold) {
+                mergeMap.set(usedList[j], usedList[i]);
+            }
+        }
+    }
+
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            let idx = grid[y][x];
+            const visited = new Set();
+            while (mergeMap.has(idx) && !visited.has(idx)) {
+                visited.add(idx);
+                idx = mergeMap.get(idx);
+            }
+            grid[y][x] = idx;
+        }
+    }
+}
+
+// ============================================================
+// 生成图纸
+// ============================================================
+function generatePattern() {
+    if (!originalImage) return;
+
+    const gridSize = parseInt(document.getElementById('gridSize').value);
+    const mergeVal = parseInt(document.getElementById('colorMerge').value);
+    const paletteKey = document.getElementById('paletteSelect').value;
+    const palette = BEAD_PALETTES[paletteKey];
+
+    // 预计算珠子色板的 Lab 值
+    const paletteLab = buildPaletteLab(palette);
+
+    // 在离屏canvas上缩放图片
+    const offCanvas = document.createElement('canvas');
+    const aspect = originalImage.width / originalImage.height;
+    let cols, rows;
+    if (aspect >= 1) {
+        cols = gridSize;
+        rows = Math.round(gridSize / aspect);
+    } else {
+        rows = gridSize;
+        cols = Math.round(gridSize * aspect);
+    }
+    cols = Math.max(1, cols);
+    rows = Math.max(1, rows);
+
+    offCanvas.width = cols;
+    offCanvas.height = rows;
+    const offCtx = offCanvas.getContext('2d');
+    offCtx.imageSmoothingEnabled = true;
+    offCtx.imageSmoothingQuality = 'high';
+    offCtx.drawImage(originalImage, 0, 0, cols, rows);
+    const imgData = offCtx.getImageData(0, 0, cols, rows);
+    const data = imgData.data;
+
+    // === 直接用 CIEDE2000 将每个像素映射到最接近的珠子颜色 ===
+    beadGrid = [];
+    customGrid = [];
+    originalPixels = [];
+    for (let y = 0; y < rows; y++) {
+        beadGrid[y] = [];
+        customGrid[y] = [];
+        originalPixels[y] = [];
+        for (let x = 0; x < cols; x++) {
+            const idx = (y * cols + x) * 4;
+            const r = data[idx], g = data[idx+1], b = data[idx+2];
+            originalPixels[y][x] = [r, g, b];
+            if (data[idx+3] < 128) {
+                beadGrid[y][x] = palette.findIndex(p => p.name.includes('白') || p.code.includes('W') || p.code.includes('33') || p.code.includes('24'));
+                if (beadGrid[y][x] < 0) beadGrid[y][x] = 0;
+            } else {
+                beadGrid[y][x] = findClosestBeadLab(r, g, b, paletteLab);
+            }
+            customGrid[y][x] = null;
+        }
+    }
+
+    // === 颜色合并：在 Lab 空间中合并相近的珠子色号 ===
+    mergeBeadColorsByLab(beadGrid, palette, paletteLab, mergeVal);
+
+    undoStack = [];
+    redoStack = [];
+
+    renderCanvas();
+    updateBeadList(palette);
+    updateStats(cols, rows);
+}
+
+// ============================================================
+// 渲染画布
+// ============================================================
+function renderCanvas() {
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    const rows = beadGrid.length;
+    const cols = beadGrid[0].length;
+    const paletteKey = document.getElementById('paletteSelect').value;
+    const palette = BEAD_PALETTES[paletteKey];
+
+    const cellSize = Math.max(4, Math.round(CELL_SIZE * zoomLevel));
+    canvas.width = cols * cellSize + 1;
+    canvas.height = rows * cellSize + 1;
+
+    ctx.fillStyle = '#0f0f23';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 绘制珠子
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            const beadIdx = customGrid[y][x] !== null ? customGrid[y][x] : beadGrid[y][x];
+            const bead = palette[beadIdx];
+            const px = x * cellSize;
+            const py = y * cellSize;
+
+            if (compareMode && originalPixels[y] && originalPixels[y][x]) {
+                // 对比模式：左半=原图像素色，右半=珠子色
+                const [or, og, ob] = originalPixels[y][x];
+                const half = Math.floor(cellSize / 2);
+                ctx.fillStyle = `rgb(${or},${og},${ob})`;
+                ctx.fillRect(px + 1, py + 1, half - 1, cellSize - 1);
+                ctx.fillStyle = `rgb(${bead.r},${bead.g},${bead.b})`;
+                ctx.fillRect(px + half + 1, py + 1, cellSize - half - 1, cellSize - 1);
+                // 中间分隔线
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(px + half, py + 1);
+                ctx.lineTo(px + half, py + cellSize - 1);
+                ctx.stroke();
+            } else {
+                // 正常模式：整格珠子色
+                ctx.fillStyle = `rgb(${bead.r},${bead.g},${bead.b})`;
+                ctx.fillRect(px + 1, py + 1, cellSize - 1, cellSize - 1);
+
+                // 珠子圆形高光效果
+                if (cellSize >= 10) {
+                    const cx = px + cellSize / 2;
+                    const cy = py + cellSize / 2;
+                    const radius = cellSize * 0.35;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255,255,255,0.15)`;
+                    ctx.fill();
+                }
+            }
+
+            // 色号文字
+            if (cellSize >= 8) {
+                const fontSize = Math.max(5, Math.round(cellSize * 0.38));
+                const text = bead.code;
+                const tx = px + cellSize / 2;
+                const ty = py + cellSize / 2;
+
+                ctx.font = `bold ${fontSize}px Arial`;
+                const tw = ctx.measureText(text).width;
+                ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                ctx.fillRect(tx - tw/2 - 1, ty - fontSize/2 - 1, tw + 2, fontSize + 2);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, tx, ty);
+            }
+        }
+    }
+
+    // 绘制网格线
+    if (zoomLevel >= 0.5) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 0.5;
+        for (let x = 0; x <= cols; x++) {
+            ctx.beginPath();
+            ctx.moveTo(x * cellSize, 0);
+            ctx.lineTo(x * cellSize, rows * cellSize);
+            ctx.stroke();
+        }
+        for (let y = 0; y <= rows; y++) {
+            ctx.beginPath();
+            ctx.moveTo(0, y * cellSize);
+            ctx.lineTo(cols * cellSize, y * cellSize);
+            ctx.stroke();
+        }
+    }
+
+    // 每5颗加粗线
+    if (zoomLevel >= 0.8) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= cols; x += 5) {
+            ctx.beginPath();
+            ctx.moveTo(x * cellSize, 0);
+            ctx.lineTo(x * cellSize, rows * cellSize);
+            ctx.stroke();
+        }
+        for (let y = 0; y <= rows; y += 5) {
+            ctx.beginPath();
+            ctx.moveTo(0, y * cellSize);
+            ctx.lineTo(cols * cellSize, y * cellSize);
+            ctx.stroke();
+        }
+    }
+
+    // 同步更新预览图
+    updatePreview();
+}
+
+function getContrastColor(r, g, b) {
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.5 ? '#1a1a2e' : '#ffffff';
+}
+
+// ============================================================
+// 色彩对比模式：左半=原图像素色，右半=珠子匹配色
+// ============================================================
+function toggleCompare() {
+    compareMode = !compareMode;
+    const btn = document.getElementById('toolCompare');
+    btn.classList.toggle('active', compareMode);
+    renderCanvas();
+}
+
+// ============================================================
+// 画布交互: 上色/吸色/填充（鼠标 + 触屏）
+// ============================================================
+const canvas = document.getElementById('mainCanvas');
+const canvasContainer = document.getElementById('canvasContainer');
+
+// --- 鼠标事件 ---
+canvas.addEventListener('mousedown', e => {
+    isDragging = true;
+    handleCanvasClick(e);
+});
+canvas.addEventListener('mousemove', e => {
+    if (isDragging) handleCanvasClick(e);
+});
+canvas.addEventListener('mouseup', () => { isDragging = false; lastCell = null; });
+canvas.addEventListener('mouseleave', () => { isDragging = false; lastCell = null; });
+
+// --- 触屏事件：画布上色/吸色/填充 ---
+let _touchDragging = false;
+canvas.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) {
+        _touchDragging = true;
+        handleCanvasTouch(e.touches[0]);
+    }
+}, { passive: true });
+canvas.addEventListener('touchmove', e => {
+    if (_touchDragging && e.touches.length === 1) {
+        handleCanvasTouch(e.touches[0]);
+    }
+}, { passive: true });
+canvas.addEventListener('touchend', () => { _touchDragging = false; lastCell = null; });
+canvas.addEventListener('touchcancel', () => { _touchDragging = false; lastCell = null; });
+
+function handleCanvasTouch(touch) {
+    if (!beadGrid.length) return;
+    const rect = canvas.getBoundingClientRect();
+    const cellSize = Math.max(4, Math.round(CELL_SIZE * zoomLevel));
+    const x = Math.floor((touch.clientX - rect.left) / cellSize);
+    const y = Math.floor((touch.clientY - rect.top) / cellSize);
+    const rows = beadGrid.length, cols = beadGrid[0].length;
+    if (x < 0 || x >= cols || y < 0 || y >= rows) return;
+
+    const cellKey = `${x},${y}`;
+    if (cellKey === lastCell) return;
+    lastCell = cellKey;
+
+    const paletteKey = document.getElementById('paletteSelect').value;
+    const palette = BEAD_PALETTES[paletteKey];
+
+    if (currentTool === 'paint') {
+        if (customGrid[y][x] === currentBeadColor) return;
+        saveUndo();
+        customGrid[y][x] = currentBeadColor;
+        renderCanvas();
+        updateBeadList(palette);
+    } else if (currentTool === 'eyedrop') {
+        currentBeadColor = customGrid[y][x] !== null ? customGrid[y][x] : beadGrid[y][x];
+        updatePickerSelection();
+        setTool('paint');
+    } else if (currentTool === 'fill') {
+        saveUndo();
+        const target = customGrid[y][x] !== null ? customGrid[y][x] : beadGrid[y][x];
+        floodFill(x, y, target, currentBeadColor);
+        renderCanvas();
+        updateBeadList(palette);
+    }
+}
+
+// --- 双指捏合缩放 ---
+let _pinchStartDist = 0;
+let _pinchStartZoom = 1;
+canvasContainer.addEventListener('touchstart', e => {
+    if (e.touches.length === 2) {
+        e.preventDefault();
+        _pinchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+        );
+        _pinchStartZoom = zoomLevel;
+        _touchDragging = false;
+    }
+}, { passive: false });
+canvasContainer.addEventListener('touchmove', e => {
+    if (e.touches.length === 2) {
+        e.preventDefault();
+        const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+        );
+        const scale = dist / _pinchStartDist;
+        zoomLevel = Math.max(0.1, Math.min(5, _pinchStartZoom * scale));
+        document.getElementById('zoomInfo').textContent = Math.round(zoomLevel * 100) + '%';
+        renderCanvas();
+    }
+}, { passive: false });
+
+function handleCanvasClick(e) {
+    if (!beadGrid.length) return;
+    const rect = canvas.getBoundingClientRect();
+    const cellSize = Math.max(4, Math.round(CELL_SIZE * zoomLevel));
+    const x = Math.floor((e.clientX - rect.left + canvas.parentElement.scrollLeft) / cellSize);
+    const y = Math.floor((e.clientY - rect.top + canvas.parentElement.scrollTop) / cellSize);
+    const rows = beadGrid.length, cols = beadGrid[0].length;
+    if (x < 0 || x >= cols || y < 0 || y >= rows) return;
+
+    const cellKey = `${x},${y}`;
+    if (cellKey === lastCell) return;
+    lastCell = cellKey;
+
+    const paletteKey = document.getElementById('paletteSelect').value;
+    const palette = BEAD_PALETTES[paletteKey];
+
+    if (currentTool === 'paint') {
+        if (customGrid[y][x] === currentBeadColor) return;
+        saveUndo();
+        customGrid[y][x] = currentBeadColor;
+        renderCanvas();
+        updateBeadList(palette);
+    } else if (currentTool === 'eyedrop') {
+        currentBeadColor = customGrid[y][x] !== null ? customGrid[y][x] : beadGrid[y][x];
+        updatePickerSelection();
+        setTool('paint');
+    } else if (currentTool === 'fill') {
+        saveUndo();
+        const target = customGrid[y][x] !== null ? customGrid[y][x] : beadGrid[y][x];
+        floodFill(x, y, target, currentBeadColor);
+        renderCanvas();
+        updateBeadList(palette);
+    }
+}
+
+function floodFill(x, y, target, replacement) {
+    if (target === replacement) return;
+    const rows = beadGrid.length, cols = beadGrid[0].length;
+    const stack = [[x, y]];
+    const visited = new Set();
+    while (stack.length) {
+        const [cx, cy] = stack.pop();
+        const key = `${cx},${cy}`;
+        if (visited.has(key)) continue;
+        if (cx < 0 || cx >= cols || cy < 0 || cy >= rows) continue;
+        const current = customGrid[cy][cx] !== null ? customGrid[cy][cx] : beadGrid[cy][cx];
+        if (current !== target) continue;
+        visited.add(key);
+        customGrid[cy][cx] = replacement;
+        stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
+    }
+}
+
+// ============================================================
+// 工具切换
+// ============================================================
+function setTool(tool) {
+    currentTool = tool;
+    document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tool' + tool.charAt(0).toUpperCase() + tool.slice(1)).classList.add('active');
+    canvas.style.cursor = tool === 'eyedrop' ? 'copy' : 'crosshair';
+}
+
+// ============================================================
+// 撤销/重做
+// ============================================================
+function saveUndo() {
+    undoStack.push(JSON.parse(JSON.stringify(customGrid)));
+    redoStack = [];
+    if (undoStack.length > 50) undoStack.shift();
+}
+function undoAction() {
+    if (!undoStack.length) return;
+    redoStack.push(JSON.parse(JSON.stringify(customGrid)));
+    customGrid = undoStack.pop();
+    renderCanvas();
+    const paletteKey = document.getElementById('paletteSelect').value;
+    updateBeadList(BEAD_PALETTES[paletteKey]);
+}
+function redoAction() {
+    if (!redoStack.length) return;
+    undoStack.push(JSON.parse(JSON.stringify(customGrid)));
+    customGrid = redoStack.pop();
+    renderCanvas();
+    const paletteKey = document.getElementById('paletteSelect').value;
+    updateBeadList(BEAD_PALETTES[paletteKey]);
+}
+function clearCustomColors() {
+    if (!beadGrid.length) return;
+    saveUndo();
+    for (let y = 0; y < customGrid.length; y++)
+        for (let x = 0; x < customGrid[0].length; x++)
+            customGrid[y][x] = null;
+    renderCanvas();
+    const paletteKey = document.getElementById('paletteSelect').value;
+    updateBeadList(BEAD_PALETTES[paletteKey]);
+}
+
+// ============================================================
+// 缩放
+// ============================================================
+function zoomIn() { zoomLevel = Math.min(5, zoomLevel * 1.3); updateZoom(); }
+function zoomOut() { zoomLevel = Math.max(0.1, zoomLevel / 1.3); updateZoom(); }
+function zoomFit() { zoomLevel = 1; updateZoom(); }
+function updateZoom() {
+    document.getElementById('zoomInfo').textContent = Math.round(zoomLevel * 100) + '%';
+    renderCanvas();
+}
+
+// ============================================================
+// 色号清单
+// ============================================================
+function updateBeadList(palette) {
+    const counts = {};
+    for (let y = 0; y < beadGrid.length; y++) {
+        for (let x = 0; x < beadGrid[0].length; x++) {
+            const idx = customGrid[y][x] !== null ? customGrid[y][x] : beadGrid[y][x];
+            counts[idx] = (counts[idx] || 0) + 1;
+        }
+    }
+    const sorted = Object.entries(counts).sort((a,b) => b[1] - a[1]);
+    const list = document.getElementById('beadList');
+    list.innerHTML = '';
+    let total = 0;
+    sorted.forEach(([idx, count]) => {
+        const bead = palette[idx];
+        total += count;
+        const div = document.createElement('div');
+        div.className = 'bead-stat';
+        div.innerHTML = `
+            <div class="bead-color-box" style="background:rgb(${bead.r},${bead.g},${bead.b})"></div>
+            <span class="bead-code">${bead.code}</span>
+            <span class="bead-name">${bead.name}</span>
+            <span class="bead-count">${count}颗</span>
+        `;
+        div.style.cursor = 'pointer';
+        div.onclick = () => { currentBeadColor = parseInt(idx); updatePickerSelection(); };
+        list.appendChild(div);
+    });
+    document.getElementById('beadCountLabel').textContent = `共${sorted.length}色 / ${total}颗`;
+}
+
+function updateStats(cols, rows) {
+    document.getElementById('statWidth').textContent = cols;
+    document.getElementById('statHeight').textContent = rows;
+    document.getElementById('statTotal').textContent = cols * rows;
+    let colorSet = new Set();
+    for (let y = 0; y < beadGrid.length; y++)
+        for (let x = 0; x < beadGrid[0].length; x++)
+            colorSet.add(customGrid[y][x] !== null ? customGrid[y][x] : beadGrid[y][x]);
+    document.getElementById('statColors').textContent = colorSet.size;
+}
+
+function updatePreview() {
+    const canvas = document.getElementById('mainCanvas');
+    document.getElementById('previewProcessed').src = canvas.toDataURL();
+}
+
+// ============================================================
+// 颜色选择器弹窗
+// ============================================================
+function buildColorPicker() {
+    const grid = document.getElementById('colorPickerGrid');
+    grid.innerHTML = '';
+    const paletteKey = document.getElementById('paletteSelect').value;
+    const palette = BEAD_PALETTES[paletteKey];
+    palette.forEach((bead, i) => {
+        const div = document.createElement('div');
+        div.className = 'color-option';
+        div.style.background = `rgb(${bead.r},${bead.g},${bead.b})`;
+        div.setAttribute('data-tooltip', `${bead.code} ${bead.name}`);
+        div.dataset.index = i;
+        div.onclick = (e) => {
+            e.stopPropagation();
+            currentBeadColor = i;
+            updatePickerSelection();
+        };
+        grid.appendChild(div);
+    });
+    updatePickerSelection();
+}
+
+function updatePickerSelection() {
+    document.querySelectorAll('.color-option').forEach(el => {
+        el.classList.toggle('selected', parseInt(el.dataset.index) === currentBeadColor);
+    });
+}
+
+canvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    const picker = document.getElementById('colorPicker');
+    picker.style.left = e.clientX + 'px';
+    picker.style.top = e.clientY + 'px';
+    picker.classList.add('show');
+    buildColorPicker();
+});
+
+document.addEventListener('click', e => {
+    if (!e.target.closest('.color-picker-popup') && !e.target.closest('#mainCanvas')) {
+        document.getElementById('colorPicker').classList.remove('show');
+    }
+});
+
+document.getElementById('paletteSelect').addEventListener('change', () => {
+    if (beadGrid.length) {
+        buildColorPicker();
+        updateBeadList(BEAD_PALETTES[document.getElementById('paletteSelect').value]);
+        renderCanvas();
+    }
+});
+
+// ============================================================
+// 下载功能
+// ============================================================
+function downloadPattern() {
+    document.getElementById('downloadModal').classList.add('show');
+}
+function closeModal() {
+    document.getElementById('downloadModal').classList.remove('show');
+}
+
+function downloadAsImage() {
+    closeModal();
+    if (!beadGrid.length) return;
+    const paletteKey = document.getElementById('paletteSelect').value;
+    const palette = BEAD_PALETTES[paletteKey];
+    const rows = beadGrid.length, cols = beadGrid[0].length;
+    const cellSize = 30;
+    const padding = 40;
+    const labelH = 50;
+
+    const expCanvas = document.createElement('canvas');
+    expCanvas.width = cols * cellSize + padding * 2;
+    expCanvas.height = rows * cellSize + padding * 2 + labelH;
+    const ctx = expCanvas.getContext('2d');
+
+    // 背景
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, expCanvas.width, expCanvas.height);
+
+    // 标题
+    ctx.fillStyle = '#333';
+    ctx.font = 'bold 16px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(`拼豆图纸 (${cols}×${rows}) - 共${rows*cols}颗`, expCanvas.width/2, 25);
+
+    // 绘制珠子
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            const beadIdx = customGrid[y][x] !== null ? customGrid[y][x] : beadGrid[y][x];
+            const bead = palette[beadIdx];
+            const px = padding + x * cellSize;
+            const py = padding + labelH + y * cellSize;
+
+            ctx.fillStyle = `rgb(${bead.r},${bead.g},${bead.b})`;
+            ctx.fillRect(px + 1, py + 1, cellSize - 2, cellSize - 2);
+
+            // 网格线
+            ctx.strokeStyle = '#ccc';
+            ctx.lineWidth = 0.5;
+            ctx.strokeRect(px, py, cellSize, cellSize);
+
+            // 色号
+            ctx.fillStyle = getContrastColor(bead.r, bead.g, bead.b);
+            ctx.font = `bold ${cellSize * 0.35}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(bead.code, px + cellSize/2, py + cellSize/2);
+        }
+    }
+
+    // 每5颗加粗线
+    ctx.strokeStyle = '#999';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= cols; x += 5) {
+        ctx.beginPath();
+        ctx.moveTo(padding + x * cellSize, padding + labelH);
+        ctx.lineTo(padding + x * cellSize, padding + labelH + rows * cellSize);
+        ctx.stroke();
+    }
+    for (let y = 0; y <= rows; y += 5) {
+        ctx.beginPath();
+        ctx.moveTo(padding, padding + labelH + y * cellSize);
+        ctx.lineTo(padding + cols * cellSize, padding + labelH + y * cellSize);
+        ctx.stroke();
+    }
+
+    // 行列号
+    ctx.fillStyle = '#666';
+    ctx.font = '10px Arial';
+    ctx.textAlign = 'center';
+    for (let x = 0; x < cols; x++) {
+        ctx.fillText(x+1, padding + x*cellSize + cellSize/2, padding + labelH - 5);
+    }
+    ctx.textAlign = 'right';
+    for (let y = 0; y < rows; y++) {
+        ctx.fillText(y+1, padding - 5, padding + labelH + y*cellSize + cellSize/2 + 3);
+    }
+
+    // 色号图例
+    const counts = {};
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            const idx = customGrid[y][x] !== null ? customGrid[y][x] : beadGrid[y][x];
+            counts[idx] = (counts[idx] || 0) + 1;
+        }
+    }
+    const sorted = Object.entries(counts).sort((a,b) => b[1] - a[1]);
+    const legendCols = Math.min(6, sorted.length);
+    const legendRows = Math.ceil(sorted.length / legendCols);
+    const legendH = legendRows * 22 + 30;
+    const fullCanvas = document.createElement('canvas');
+    fullCanvas.width = expCanvas.width;
+    fullCanvas.height = expCanvas.height + legendH;
+    const fctx = fullCanvas.getContext('2d');
+    fctx.fillStyle = '#fff';
+    fctx.fillRect(0, 0, fullCanvas.width, fullCanvas.height);
+    fctx.drawImage(expCanvas, 0, 0);
+
+    fctx.fillStyle = '#333';
+    fctx.font = 'bold 14px Arial';
+    fctx.textAlign = 'left';
+    fctx.fillText('色号图例:', padding, expCanvas.height + 20);
+
+    sorted.forEach(([idx, count], i) => {
+        const bead = palette[idx];
+        const col = i % legendCols;
+        const row = Math.floor(i / legendCols);
+        const lx = padding + col * (fullCanvas.width / legendCols);
+        const ly = expCanvas.height + 35 + row * 22;
+
+        fctx.fillStyle = `rgb(${bead.r},${bead.g},${bead.b})`;
+        fctx.fillRect(lx, ly - 8, 12, 12);
+        fctx.strokeStyle = '#ccc';
+        fctx.lineWidth = 0.5;
+        fctx.strokeRect(lx, ly - 8, 12, 12);
+
+        fctx.fillStyle = '#333';
+        fctx.font = '11px Arial';
+        fctx.textAlign = 'left';
+        fctx.fillText(`${bead.code} ${bead.name} ×${count}`, lx + 16, ly + 2);
+    });
+
+    const link = document.createElement('a');
+    link.download = `拼豆图纸_${cols}x${rows}.png`;
+    link.href = fullCanvas.toDataURL('image/png');
+    link.click();
+}
+
+function downloadAsClean() {
+    closeModal();
+    if (!beadGrid.length) return;
+    const paletteKey = document.getElementById('paletteSelect').value;
+    const palette = BEAD_PALETTES[paletteKey];
+    const rows = beadGrid.length, cols = beadGrid[0].length;
+    const cellSize = 30;
+
+    const expCanvas = document.createElement('canvas');
+    expCanvas.width = cols * cellSize;
+    expCanvas.height = rows * cellSize;
+    const ctx = expCanvas.getContext('2d');
+
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            const beadIdx = customGrid[y][x] !== null ? customGrid[y][x] : beadGrid[y][x];
+            const bead = palette[beadIdx];
+            ctx.fillStyle = `rgb(${bead.r},${bead.g},${bead.b})`;
+            ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+            ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+            ctx.lineWidth = 0.5;
+            ctx.strokeRect(x * cellSize, y * cellSize, cellSize, cellSize);
+        }
+    }
+
+    const link = document.createElement('a');
+    link.download = `拼豆图纸_纯净版_${cols}x${rows}.png`;
+    link.href = expCanvas.toDataURL('image/png');
+    link.click();
+}
+
+function downloadBeadList() {
+    if (!beadGrid.length) return;
+    const paletteKey = document.getElementById('paletteSelect').value;
+    const palette = BEAD_PALETTES[paletteKey];
+    const rows = beadGrid.length, cols = beadGrid[0].length;
+
+    const counts = {};
+    for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+            const idx = customGrid[y][x] !== null ? customGrid[y][x] : beadGrid[y][x];
+            const bead = palette[idx];
+            const key = bead.code;
+            if (!counts[key]) counts[key] = { ...bead, count: 0 };
+            counts[key].count++;
+        }
+    }
+
+    let csv = '﻿色号,颜色名称,R,G,B,数量\n';
+    Object.values(counts).sort((a,b) => b.count - a.count).forEach(b => {
+        csv += `${b.code},${b.name},${b.r},${b.g},${b.b},${b.count}\n`;
+    });
+
+    // 也生成带坐标的网格图
+    let gridCsv = '﻿拼豆网格图 (色号)\n';
+    gridCsv += '行/列,';
+    for (let x = 0; x < cols; x++) gridCsv += (x+1) + ',';
+    gridCsv += '\n';
+    for (let y = 0; y < rows; y++) {
+        gridCsv += (y+1) + ',';
+        for (let x = 0; x < cols; x++) {
+            const idx = customGrid[y][x] !== null ? customGrid[y][x] : beadGrid[y][x];
+            gridCsv += palette[idx].code + ',';
+        }
+        gridCsv += '\n';
+    }
+
+    const blob1 = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const link1 = document.createElement('a');
+    link1.download = `拼豆色号清单_${cols}x${rows}.csv`;
+    link1.href = URL.createObjectURL(blob1);
+    link1.click();
+
+    setTimeout(() => {
+        const blob2 = new Blob([gridCsv], { type: 'text/csv;charset=utf-8' });
+        const link2 = document.createElement('a');
+        link2.download = `拼豆网格图_${cols}x${rows}.csv`;
+        link2.href = URL.createObjectURL(blob2);
+        link2.click();
+    }, 500);
+}
+
+// 键盘快捷键
+document.addEventListener('keydown', e => {
+    if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undoAction(); }
+    if (e.ctrlKey && e.key === 'y') { e.preventDefault(); redoAction(); }
+    if (e.key === '1') setTool('paint');
+    if (e.key === '2') setTool('eyedrop');
+    if (e.key === '3') setTool('fill');
+    if (e.key === '+' || e.key === '=') zoomIn();
+    if (e.key === '-') zoomOut();
+});
+</script>
+</body>
+</html>
